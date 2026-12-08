@@ -220,7 +220,7 @@ GitHub Actions ejecuta los controles en Ubuntu cuando haces un `push` a `develop
 
 En cada uno de los ocho repositorios, abre **Settings → Secrets and variables → Actions** y crea `DOCKER_SCOUT_HUB_USER` con tu usuario de Docker Hub y `DOCKER_SCOUT_HUB_TOKEN` con un token de acceso personal de Docker Hub. Docker Scout usa esos secretos en los `push` y en las ejecuciones manuales. Si falta alguno, falla el control de la imagen. En pull requests, Trivy cubre el análisis de vulnerabilidades. [Instalación y autenticación de Docker Scout](https://docs.docker.com/scout/install/)
 
-En **Actions → CI y artefacto**, abre la ejecución del commit. **Summary** muestra los conteos y **Artifacts** conserva los reportes generados durante 14 días, incluso si un escaneo detiene el flujo.
+En **Actions → CI y artefacto**, abre la ejecución del commit. Abre el paso de cada escáner para ver el reporte en su propio log. **Summary** muestra los conteos y **Artifacts** conserva los reportes completos durante 14 días, incluso si un escaneo detiene el flujo.
 
 | Control | Qué detiene el flujo |
 | --- | --- |
@@ -229,4 +229,4 @@ En **Actions → CI y artefacto**, abre la ejecución del commit. **Summary** mu
 | Conftest | Usuario sin UID numérico distinto de cero o ausencia de un `HEALTHCHECK` activo. |
 | Trivy y Docker Scout | Vulnerabilidades altas o críticas según cada escáner, o errores en la ejecución. Trivy también publica el SBOM CycloneDX completo. |
 
-**Empaquetar** empieza cuando pasan las pruebas y los controles aplicables al evento. Si falla un paso, revisa su log y los reportes disponibles, corrige el hallazgo y vuelve a ejecutar CI.
+**Verificar** ejecuta Gitleaks, Semgrep, Zizmor, Hadolint y Docker Build Checks antes de instalar dependencias y correr las pruebas. **Empaquetar** empieza cuando **Verificar** termina correctamente. Construye la imagen y ejecuta Conftest, Trivy y Docker Scout según el evento antes de generar y publicar el artefacto de la aplicación. Si un control falla, se omiten los pasos posteriores y se guardan los reportes disponibles.

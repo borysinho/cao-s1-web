@@ -218,7 +218,7 @@ docker logs --tail 50 eya-win-web
 
 GitHub Actions ejecuta los controles en Ubuntu cuando haces un `push` a `development` o `main`, abres un pull request hacia esas ramas o lanzas **Run workflow**. El arranque local de esta guía requiere Git y Docker Desktop. GitHub Actions ejecuta los escáneres en sus propios contenedores.
 
-En cada uno de los ocho repositorios, abre **Settings → Secrets and variables → Actions** y crea `DOCKER_SCOUT_HUB_USER` con tu usuario de Docker Hub y `DOCKER_SCOUT_HUB_TOKEN` con un token de acceso personal de Docker Hub. Docker Scout usa esos secretos en los `push` y en las ejecuciones manuales. Si falta alguno, falla el control de la imagen. En pull requests, Trivy cubre el análisis de vulnerabilidades. [Instalación y autenticación de Docker Scout](https://docs.docker.com/scout/install/)
+Grype analiza la imagen construida en los `push`, pull requests y ejecuciones manuales. Descarga la base pública de vulnerabilidades de Anchore sin cuenta ni token. La tabla aparece en el log del paso y queda disponible como `grype.txt` en **Artifacts**. [Base de vulnerabilidades de Grype](https://oss.anchore.com/docs/guides/vulnerability/database/)
 
 En **Actions → CI y artefacto**, abre la ejecución del commit. Abre el paso de cada escáner para ver el reporte en su propio log. **Summary** muestra los conteos y **Artifacts** conserva los reportes completos durante 14 días, incluso si un escaneo detiene el flujo.
 
@@ -227,6 +227,6 @@ En **Actions → CI y artefacto**, abre la ejecución del commit. Abre el paso d
 | Gitleaks, Semgrep y Zizmor | Hallazgos o errores de análisis. Gitleaks muestra la regla, el archivo, las líneas y el commit, con los valores omitidos. |
 | Hadolint y Docker Build Checks | Hallazgos de Hadolint de nivel informativo o superior y avisos de Docker Build Checks. |
 | Conftest | Usuario sin UID numérico distinto de cero o ausencia de un `HEALTHCHECK` activo. |
-| Trivy y Docker Scout | Vulnerabilidades altas o críticas según cada escáner, o errores en la ejecución. Trivy también publica el SBOM CycloneDX completo. |
+| Trivy y Grype | Vulnerabilidades altas o críticas según cada escáner, o errores en la ejecución. Trivy también publica el SBOM CycloneDX completo. |
 
-**Verificar** ejecuta Gitleaks, Semgrep, Zizmor, Hadolint y Docker Build Checks antes de instalar dependencias y correr las pruebas. **Empaquetar** empieza cuando **Verificar** termina correctamente. Construye la imagen y ejecuta Conftest, Trivy y Docker Scout según el evento antes de generar y publicar el artefacto de la aplicación. Si un control falla, se omiten los pasos posteriores y se guardan los reportes disponibles.
+**Verificar** ejecuta Gitleaks, Semgrep, Zizmor, Hadolint y Docker Build Checks antes de instalar dependencias y correr las pruebas. **Empaquetar** empieza cuando **Verificar** termina correctamente. Construye la imagen y ejecuta Conftest, Trivy y Grype antes de generar y publicar el artefacto de la aplicación. Si un control falla, se omiten los pasos posteriores y se guardan los reportes disponibles.

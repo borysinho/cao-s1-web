@@ -79,6 +79,8 @@ Las carpetas scripts, nginx y tests tienen su propio tsconfig.json, que extiende
 
 ## Docker
 
+Para arrancar los ocho servicios, PostgreSQL y Mailpit desde PowerShell, consulta la [guía de despliegue en Windows](docs/docker-windows.md).
+
 En este espacio de trabajo Linux, con el `.env` existente configurado, ejecuta desde este repositorio. El prefijo del comando de arranque prepara automáticamente PostgreSQL y Mailpit mediante el script compartido de la carpeta superior:
 
 ```bash

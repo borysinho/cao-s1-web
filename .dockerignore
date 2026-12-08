@@ -12,5 +12,6 @@
 !public/**
 !nginx/
 !nginx/nginx.conf.template
+!nginx/19-entradasya-defaults.envsh
 **/.env
 **/.env.*

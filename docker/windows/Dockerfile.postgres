@@ -1,0 +1,5 @@
+FROM postgres:17-alpine
+COPY init-db.sql /docker-entrypoint-initdb.d/10-entradasya.sql
+HEALTHCHECK --interval=5s --timeout=4s --start-period=20s --retries=12 \
+    CMD pg_isready -h 127.0.0.1 -p "$PGPORT" -U postgres -d postgres
+CMD ["postgres", "-c", "listen_addresses=127.0.0.1"]

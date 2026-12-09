@@ -1,0 +1,189 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-entradasya-local-postgres}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-entradasya-local-auth}
+      EVENTS_DB_PASSWORD: ${EVENTS_DB_PASSWORD:-entradasya-local-events}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:-entradasya-local-orders}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:-entradasya-local-payments}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD:-entradasya-local-tickets}
+      CHECKIN_DB_PASSWORD: ${CHECKIN_DB_PASSWORD:-entradasya-local-checkin}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./entradasya-web/docker/windows/init-db.sql:/docker-entrypoint-initdb.d/10-entradasya.sql:ro,Z
+    healthcheck:
+      # El servidor temporal de inicialización solo escucha en el socket Unix.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 4s
+      start_period: 20s
+      retries: 12
+
+  mailpit:
+    build:
+      context: ./entradasya-web/docker/windows
+      dockerfile: Dockerfile.mailpit
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit-data:/data
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  auth:
+    build: ./entradasya-auth
+    depends_on:
+      postgres: &healthy
+        condition: service_healthy
+    environment:
+      <<: &backend
+        HOST: 0.0.0.0
+        LOG_LEVEL: info
+      PORT: "3001"
+      DATABASE_URL: postgresql://auth_app:${AUTH_DB_PASSWORD:-entradasya-local-auth}@postgres:5432/auth_db
+      JWT_SECRET: ${JWT_SECRET:-entradasya-local-jwt}
+
+  events:
+    build: ./entradasya-events
+    depends_on:
+      postgres: *healthy
+    environment:
+      <<: *backend
+      PORT: "3002"
+      DATABASE_URL: postgresql://events_app:${EVENTS_DB_PASSWORD:-entradasya-local-events}@postgres:5432/events_db
+      JWT_SECRET: ${JWT_SECRET:-entradasya-local-jwt}
+      EVENTS_ORDERS_TOKEN: ${EVENTS_ORDERS_TOKEN:-entradasya-local-events-orders}
+      EVENTS_IMAGES_DIR: /app/.local/event-images
+    volumes:
+      - event-images:/app/.local/event-images
+
+  payments:
+    build: ./entradasya-payments
+    depends_on:
+      postgres: *healthy
+    environment:
+      <<: *backend
+      PORT: "3004"
+      DATABASE_URL: postgresql://payments_app:${PAYMENTS_DB_PASSWORD:-entradasya-local-payments}@postgres:5432/payments_db
+      PAYMENTS_ORDERS_TOKEN: ${PAYMENTS_ORDERS_TOKEN:-entradasya-local-payments-orders}
+
+  tickets:
+    build: ./entradasya-tickets
+    depends_on:
+      postgres: *healthy
+    environment:
+      <<: *backend
+      PORT: "3005"
+      DATABASE_URL: postgresql://tickets_app:${TICKETS_DB_PASSWORD:-entradasya-local-tickets}@postgres:5432/tickets_db
+      JWT_SECRET: ${JWT_SECRET:-entradasya-local-jwt}
+      TICKETS_ORDERS_TOKEN: ${TICKETS_ORDERS_TOKEN:-entradasya-local-tickets-orders}
+      TICKETS_CHECKIN_TOKEN: ${TICKETS_CHECKIN_TOKEN:-entradasya-local-tickets-checkin}
+      TICKETS_PDF_DIR: /app/.local/tickets-pdf
+    volumes:
+      - tickets-pdf:/app/.local/tickets-pdf
+
+  notifications:
+    build: ./entradasya-notifications
+    depends_on:
+      mailpit: *healthy
+    environment:
+      <<: *backend
+      PORT: "3006"
+      NOTIFICATIONS_ORDERS_TOKEN: ${NOTIFICATIONS_ORDERS_TOKEN:-entradasya-local-notifications-orders}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: entradasya@example.test
+      SMTP_TIMEOUT_MS: "2000"
+      WEB_BASE_URL: http://localhost:${WEB_PORT:-8088}
+
+  orders:
+    build: ./entradasya-orders
+    depends_on:
+      postgres: *healthy
+      events: *healthy
+      payments: *healthy
+      tickets: *healthy
+      notifications: *healthy
+    environment:
+      <<: *backend
+      PORT: "3003"
+      DATABASE_URL: postgresql://orders_app:${ORDERS_DB_PASSWORD:-entradasya-local-orders}@postgres:5432/orders_db
+      JWT_SECRET: ${JWT_SECRET:-entradasya-local-jwt}
+      EVENTS_URL: http://events:3002
+      PAYMENTS_URL: http://payments:3004
+      TICKETS_URL: http://tickets:3005
+      NOTIFICATIONS_URL: http://notifications:3006
+      EVENTS_ORDERS_TOKEN: ${EVENTS_ORDERS_TOKEN:-entradasya-local-events-orders}
+      PAYMENTS_ORDERS_TOKEN: ${PAYMENTS_ORDERS_TOKEN:-entradasya-local-payments-orders}
+      TICKETS_ORDERS_TOKEN: ${TICKETS_ORDERS_TOKEN:-entradasya-local-tickets-orders}
+      NOTIFICATIONS_ORDERS_TOKEN: ${NOTIFICATIONS_ORDERS_TOKEN:-entradasya-local-notifications-orders}
+      HTTP_TIMEOUT_MS: "3000"
+
+  checkin:
+    build: ./entradasya-checkin
+    depends_on:
+      postgres: *healthy
+      tickets: *healthy
+    environment:
+      <<: *backend
+      PORT: "3007"
+      DATABASE_URL: postgresql://checkin_app:${CHECKIN_DB_PASSWORD:-entradasya-local-checkin}@postgres:5432/checkin_db
+      JWT_SECRET: ${JWT_SECRET:-entradasya-local-jwt}
+      TICKETS_URL: http://tickets:3005
+      TICKETS_CHECKIN_TOKEN: ${TICKETS_CHECKIN_TOKEN:-entradasya-local-tickets-checkin}
+      HTTP_TIMEOUT_MS: "3000"
+
+  web:
+    build: ./entradasya-web
+    depends_on:
+      auth: &web_dependency
+        condition: service_healthy
+        restart: true
+      events: *web_dependency
+      orders: *web_dependency
+      tickets: *web_dependency
+      checkin: *web_dependency
+    environment:
+      WEB_HOST: 0.0.0.0
+      AUTH_HOST: auth
+      EVENTS_HOST: events
+      ORDERS_HOST: orders
+      TICKETS_HOST: tickets
+      CHECKIN_HOST: checkin
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:8080"
+
+  falco:
+    image: falcosecurity/falco:0.45.2@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e
+    profiles: [falco]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add:
+      - BPF
+      - PERFMON
+      - SYS_PTRACE
+      - SYS_RESOURCE
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /proc:/host/proc:ro
+      - /etc:/host/etc:ro
+      - /sys/kernel/tracing:/sys/kernel/tracing:ro
+      - type: bind
+        source: /var/run/docker.sock
+        target: /host/var/run/docker.sock
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./entradasya-web/docker/falco/entradasya.yaml:/etc/falco/config.d/90-entradasya.yaml:ro,Z
+    logging:
+      driver: local
+
+volumes:
+  postgres-data:
+  mailpit-data:
+  event-images:
+  tickets-pdf:

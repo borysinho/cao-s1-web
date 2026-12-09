@@ -21,7 +21,16 @@ if (/["\\$\r\n]/.test(build)) {
   throw new Error("La ruta de Nginx contiene caracteres no admitidos.");
 }
 
-const variables: Record<string, string> = { ...ports, WEB_DIST: build };
+const variables: Record<string, string> = {
+  ...ports,
+  WEB_HOST: "127.0.0.1",
+  AUTH_HOST: "127.0.0.1",
+  EVENTS_HOST: "127.0.0.1",
+  ORDERS_HOST: "127.0.0.1",
+  TICKETS_HOST: "127.0.0.1",
+  CHECKIN_HOST: "127.0.0.1",
+  WEB_DIST: build,
+};
 const template = await readFile(new URL("./nginx.conf.template", import.meta.url), "utf8");
 export const options = template.replace(/\$\{([A-Z_]+)\}/g, (_placeholder, name: string) => {
   if (!Object.hasOwn(variables, name)) {

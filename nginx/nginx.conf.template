@@ -20,7 +20,7 @@ http {
     font/woff woff;
   }
   server {
-    listen 127.0.0.1:${WEB_PORT};
+    listen ${WEB_HOST}:${WEB_PORT};
     root "${WEB_DIST}";
     add_header Cache-Control "no-cache" always;
     add_header X-Content-Type-Options nosniff always;
@@ -40,19 +40,19 @@ http {
       return 200 '{"status":"ok"}';
     }
     location ~ ^/api/auth/(register|login)$ {
-      proxy_pass http://127.0.0.1:${AUTH_PORT};
+      proxy_pass http://${AUTH_HOST}:${AUTH_PORT};
     }
     location ~ ^/api/events(/.*)?$ {
-      proxy_pass http://127.0.0.1:${EVENTS_PORT};
+      proxy_pass http://${EVENTS_HOST}:${EVENTS_PORT};
     }
     location ~ ^/api/orders(/.*)?$ {
-      proxy_pass http://127.0.0.1:${ORDERS_PORT};
+      proxy_pass http://${ORDERS_HOST}:${ORDERS_PORT};
     }
     location ~ ^/api/tickets(/.*)?$ {
-      proxy_pass http://127.0.0.1:${TICKETS_PORT};
+      proxy_pass http://${TICKETS_HOST}:${TICKETS_PORT};
     }
     location ~ ^/api/checkins(/.*)?$ {
-      proxy_pass http://127.0.0.1:${CHECKIN_PORT};
+      proxy_pass http://${CHECKIN_HOST}:${CHECKIN_PORT};
     }
     location /api/ { default_type application/json; return 404 '{"code":"NOT_FOUND","message":"Ruta inexistente."}'; }
     location = /api { return 404; }

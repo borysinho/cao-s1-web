@@ -23,7 +23,7 @@ ENV WEB_PORT=8080 \
     CHECKIN_PORT=3007 \
     WEB_DIST=/app/dist \
     NGINX_ENVSUBST_OUTPUT_DIR=/tmp \
-    NGINX_ENVSUBST_FILTER="^(WEB_PORT|AUTH_PORT|EVENTS_PORT|ORDERS_PORT|TICKETS_PORT|CHECKIN_PORT|WEB_DIST)$"
+    NGINX_ENVSUBST_FILTER="^(WEB|AUTH|EVENTS|ORDERS|TICKETS|CHECKIN)_(HOST|PORT)$|^WEB_DIST$"
 
 COPY --from=build /app/dist/ /app/dist/
 COPY --chmod=755 nginx/19-entradasya-defaults.envsh /docker-entrypoint.d/19-entradasya-defaults.envsh

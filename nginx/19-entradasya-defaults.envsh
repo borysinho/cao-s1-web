@@ -1,2 +1,8 @@
 #!/bin/sh
 export AUTH_PORT="${AUTH_PORT:-3001}"
+export WEB_HOST="${WEB_HOST:-127.0.0.1}"
+export AUTH_HOST="${AUTH_HOST:-127.0.0.1}"
+export EVENTS_HOST="${EVENTS_HOST:-127.0.0.1}"
+export ORDERS_HOST="${ORDERS_HOST:-127.0.0.1}"
+export TICKETS_HOST="${TICKETS_HOST:-127.0.0.1}"
+export CHECKIN_HOST="${CHECKIN_HOST:-127.0.0.1}"

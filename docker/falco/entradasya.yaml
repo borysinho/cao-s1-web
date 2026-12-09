@@ -1,0 +1,23 @@
+engine:
+  kind: modern_ebpf
+
+rules:
+  - disable:
+      rule: "*"
+  - enable:
+      tag: container
+  - disable:
+      tag: host
+
+json_output: true
+syslog_output:
+  enabled: false
+stdout_output:
+  enabled: true
+
+append_output:
+  - match:
+      source: syscall
+    extra_fields:
+      - container.label[com.docker.compose.project]
+      - container.label[com.docker.compose.service]

@@ -79,6 +79,27 @@ Las carpetas scripts, nginx y tests tienen su propio tsconfig.json, que extiende
 
 ## Docker
 
+### Entorno completo con Compose
+
+Con los ocho repositorios en una misma carpeta, ejecuta desde esa carpeta:
+
+```bash
+docker compose --project-directory . -f entradasya-web/compose.yaml up --build --wait
+```
+
+EntradasYa queda en `http://localhost:8088` y Mailpit en `http://localhost:8025`. El entorno local usa credenciales de prueba y volúmenes de Docker para PostgreSQL, Mailpit, imágenes de eventos y PDF. Puedes ajustar los puertos con `WEB_PORT` y `MAILPIT_PORT`.
+
+En Linux con Docker Engine y eBPF moderno, añade el perfil `falco` para activar las alertas de los contenedores. [Requisitos de Falco](https://falco.org/docs/setup/container/)
+
+```bash
+docker compose --project-directory . -f entradasya-web/compose.yaml --profile falco up --build --wait
+docker compose --project-directory . -f entradasya-web/compose.yaml --profile falco logs -f falco
+```
+
+Para comprobar una alerta, abre una segunda terminal y ejecuta `docker compose --project-directory . -f entradasya-web/compose.yaml exec web /bin/sh -c 'echo prueba-local-falco'`. El registro muestra `Terminal shell in container` con el nombre del proyecto y el servicio `web`.
+
+### Contenedor web con red del host
+
 Para arrancar los ocho servicios, PostgreSQL y Mailpit desde PowerShell, consulta la [guía de despliegue en Windows](docs/docker-windows.md).
 
 En este espacio de trabajo Linux, con el `.env` existente configurado, ejecuta desde este repositorio. El prefijo del comando de arranque prepara automáticamente PostgreSQL y Mailpit mediante el script compartido de la carpeta superior:

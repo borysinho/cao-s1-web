@@ -2,7 +2,7 @@
 
 Un push a `development` ejecuta la CI de su repositorio. Tras publicar y verificar la imagen en GHCR, el job **Desplegar en Amazon EKS** conserva su digest al copiarla a ECR y espera a que Kubernetes tenga disponible el Deployment correspondiente. Los pull requests y los pushes a `main` ejecutan la CI y la publicación según las reglas existentes.
 
-GitHub Actions usa OIDC para asumir un rol limitado a su repositorio ECR y a su función Lambda. Lambda accede al endpoint privado del clúster `entradasya` de `us-east-2`. Los ocho Deployments, los repositorios ECR y el namespace `entradasya` deben existir. Los Services, PostgreSQL y Mailpit se aprovisionan con los manifiestos de Kubernetes del entorno. Los despliegues de aplicación cambian la referencia a la imagen y conservan los datos y la configuración de Kubernetes.
+GitHub Actions usa OIDC para asumir un rol limitado a su repositorio ECR y a su función Lambda. Lambda accede al endpoint privado del clúster `entradasya` de `us-east-2`. Los ocho Deployments, los repositorios ECR y el namespace `entradasya` deben existir. Los Services, las instancias dedicadas de PostgreSQL y Mailpit se aprovisionan con los [manifiestos de Kubernetes](../kubernetes/README.md). Los despliegues de aplicación cambian la referencia a la imagen y conservan los datos y la configuración de Kubernetes.
 
 ## Configurar la infraestructura de CD
 

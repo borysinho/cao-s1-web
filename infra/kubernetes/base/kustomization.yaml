@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: entradasya
+resources:
+- namespace.yaml
+- storage.yaml
+- auth.yaml
+- events.yaml
+- orders.yaml
+- payments.yaml
+- tickets.yaml
+- notifications.yaml
+- checkin.yaml
+- web.yaml
+configMapGenerator:
+- name: postgres-init
+  files:
+  - 10-entradasya.sh=postgres-init.sh
+patches:
+- path: postgres-sidecar.yaml
+  target:
+    kind: Deployment
+    labelSelector: entradasya.dev/postgres=dedicated

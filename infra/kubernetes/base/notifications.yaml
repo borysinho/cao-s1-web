@@ -1,0 +1,150 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+  labels:
+    entradasya.dev/postgres: dedicated
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifications
+  template:
+    metadata:
+      labels:
+        app: notifications
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: notifications
+        image: entradasya/notifications:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3006
+        env:
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '3006'
+        - name: LOG_LEVEL
+          value: info
+        - name: SMTP_HOST
+          value: 127.0.0.1
+        - name: SMTP_PORT
+          value: '1025'
+        - name: SMTP_FROM
+          value: entradasya@example.test
+        - name: SMTP_TIMEOUT_MS
+          value: '2000'
+        - name: WEB_BASE_URL
+          value: http://localhost:18088
+        - name: NOTIFICATIONS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: NOTIFICATIONS_ORDERS_TOKEN
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            memory: 384Mi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: postgres
+        env:
+        - name: APP_DB_USER
+          value: notifications_app
+        - name: APP_DB_NAME
+          value: notifications_db
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: NOTIFICATIONS_DB_PASSWORD
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: NOTIFICATIONS_ADMIN_PASSWORD
+      - name: mailpit
+        image: entradasya/mailpit:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: mailpit-http
+          containerPort: 8025
+        - name: smtp
+          containerPort: 1025
+        env:
+        - name: MP_DATABASE
+          value: /data/mailpit.db
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        startupProbe:
+          httpGet:
+            path: /readyz
+            port: mailpit-http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: mailpit-http
+          periodSeconds: 5
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: mailpit-data
+          mountPath: /data
+        restartPolicy: Always
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: notifications-postgres-data
+      - name: mailpit-data
+        persistentVolumeClaim:
+          claimName: mailpit-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications
+spec:
+  type: ClusterIP
+  selector:
+    app: notifications
+  ports:
+  - name: http
+    port: 3006
+    targetPort: http

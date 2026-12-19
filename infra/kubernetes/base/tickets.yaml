@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tickets
+  labels:
+    entradasya.dev/postgres: dedicated
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tickets
+  template:
+    metadata:
+      labels:
+        app: tickets
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: tickets
+        image: entradasya/tickets:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3005
+        env:
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '3005'
+        - name: LOG_LEVEL
+          value: info
+        - name: TICKETS_PDF_DIR
+          value: /app/.local/tickets-pdf
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: TICKETS_DATABASE_URL
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: JWT_SECRET
+        - name: TICKETS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: TICKETS_ORDERS_TOKEN
+        - name: TICKETS_CHECKIN_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: TICKETS_CHECKIN_TOKEN
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            memory: 384Mi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: data
+          mountPath: /app/.local/tickets-pdf
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: tickets-pdf
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: tickets-postgres-data
+      initContainers:
+      - name: postgres
+        env:
+        - name: APP_DB_USER
+          value: tickets_app
+        - name: APP_DB_NAME
+          value: tickets_db
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: TICKETS_DB_PASSWORD
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: TICKETS_ADMIN_PASSWORD
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tickets
+spec:
+  type: ClusterIP
+  selector:
+    app: tickets
+  ports:
+  - name: http
+    port: 3005
+    targetPort: http

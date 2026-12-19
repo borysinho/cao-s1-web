@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    entradasya.dev/postgres: dedicated
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: auth
+        image: entradasya/auth:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3001
+        env:
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '3001'
+        - name: LOG_LEVEL
+          value: info
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: AUTH_DATABASE_URL
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: JWT_SECRET
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            memory: 384Mi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: postgres
+        env:
+        - name: APP_DB_USER
+          value: auth_app
+        - name: APP_DB_NAME
+          value: auth_db
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: AUTH_DB_PASSWORD
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: AUTH_ADMIN_PASSWORD
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: auth-postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth
+spec:
+  type: ClusterIP
+  selector:
+    app: auth
+  ports:
+  - name: http
+    port: 3001
+    targetPort: http

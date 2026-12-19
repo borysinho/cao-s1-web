@@ -1,0 +1,48 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: entradasya
+  region: us-east-2
+  version: "1.37"
+  tags:
+    Project: EntradasYa
+    Environment: diplomado
+autoModeConfig:
+  enabled: false
+kubernetesNetworkConfig:
+  ipFamily: IPv4
+upgradePolicy:
+  supportType: STANDARD
+vpc:
+  nat:
+    gateway: Disable
+  clusterEndpoints:
+    privateAccess: true
+    publicAccess: true
+  publicAccessCIDRs:
+    - ADMIN_IPV4_CIDR
+iam:
+  withOIDC: true
+managedNodeGroups:
+  - name: aplicaciones-flex
+    instanceType: m7i-flex.large
+    amiFamily: AmazonLinux2023
+    minSize: 1
+    desiredCapacity: 1
+    maxSize: 1
+    volumeSize: 30
+    volumeType: gp3
+    volumeEncrypted: true
+    disableIMDSv1: true
+    disablePodIMDS: true
+    ssh:
+      allow: false
+addons:
+  - name: vpc-cni
+    attachPolicyARNs:
+      - arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy
+  - name: kube-proxy
+  - name: coredns
+  - name: aws-ebs-csi-driver
+    attachPolicyARNs:
+      - arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy

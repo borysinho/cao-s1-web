@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: events
+  labels:
+    entradasya.dev/postgres: dedicated
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: events
+  template:
+    metadata:
+      labels:
+        app: events
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: events
+        image: entradasya/events:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3002
+        env:
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '3002'
+        - name: LOG_LEVEL
+          value: info
+        - name: EVENTS_IMAGES_DIR
+          value: /app/.local/event-images
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: EVENTS_DATABASE_URL
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: JWT_SECRET
+        - name: EVENTS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: EVENTS_ORDERS_TOKEN
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            memory: 384Mi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: data
+          mountPath: /app/.local/event-images
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: event-images
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: events-postgres-data
+      initContainers:
+      - name: postgres
+        env:
+        - name: APP_DB_USER
+          value: events_app
+        - name: APP_DB_NAME
+          value: events_db
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: EVENTS_DB_PASSWORD
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: EVENTS_ADMIN_PASSWORD
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: events
+spec:
+  type: ClusterIP
+  selector:
+    app: events
+  ports:
+  - name: http
+    port: 3002
+    targetPort: http

@@ -1,0 +1,134 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    entradasya.dev/postgres: dedicated
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: orders
+        image: entradasya/orders:local
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 3003
+        env:
+        - name: HOST
+          value: 0.0.0.0
+        - name: PORT
+          value: '3003'
+        - name: LOG_LEVEL
+          value: info
+        - name: EVENTS_URL
+          value: http://events:3002
+        - name: PAYMENTS_URL
+          value: http://payments:3004
+        - name: TICKETS_URL
+          value: http://tickets:3005
+        - name: NOTIFICATIONS_URL
+          value: http://notifications:3006
+        - name: HTTP_TIMEOUT_MS
+          value: '3000'
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: ORDERS_DATABASE_URL
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: JWT_SECRET
+        - name: EVENTS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: EVENTS_ORDERS_TOKEN
+        - name: PAYMENTS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: PAYMENTS_ORDERS_TOKEN
+        - name: TICKETS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: TICKETS_ORDERS_TOKEN
+        - name: NOTIFICATIONS_ORDERS_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-runtime
+              key: NOTIFICATIONS_ORDERS_TOKEN
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 50m
+            memory: 96Mi
+          limits:
+            memory: 384Mi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: postgres
+        env:
+        - name: APP_DB_USER
+          value: orders_app
+        - name: APP_DB_NAME
+          value: orders_db
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: ORDERS_DB_PASSWORD
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: entradasya-postgres
+              key: ORDERS_ADMIN_PASSWORD
+      volumes:
+      - name: postgres-data
+        persistentVolumeClaim:
+          claimName: orders-postgres-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  type: ClusterIP
+  selector:
+    app: orders
+  ports:
+  - name: http
+    port: 3003
+    targetPort: http

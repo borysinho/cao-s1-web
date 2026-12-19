@@ -12,8 +12,9 @@ RUN npm run build
 FROM ghcr.io/nginx/nginx-unprivileged:stable-alpine
 
 USER 0:0
-# Alpine corrigió CVE-2026-140044 en BusyBox 1.37.0-r32.
-RUN apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'
+# Incluye las correcciones de seguridad de BusyBox y zlib de Alpine.
+RUN apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' \
+    'ssl_client>=1.37.0-r32' 'zlib>=1.4-r0'
 USER 101:101
 
 ENV WEB_PORT=8080 \

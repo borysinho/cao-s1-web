@@ -1,0 +1,24 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-cd
+  namespace: entradasya
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: [auth, checkin, events, notifications, orders, payments, tickets, web]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-cd
+  namespace: entradasya
+subjects:
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: entradasya-github-cd
+roleRef:
+  kind: Role
+  apiGroup: rbac.authorization.k8s.io
+  name: github-cd

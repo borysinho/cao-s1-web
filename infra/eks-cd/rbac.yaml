@@ -8,10 +8,6 @@ rules:
     resources: ["deployments"]
     resourceNames: [auth, checkin, events, notifications, orders, payments, tickets, web]
     verbs: ["get", "patch"]
-  - apiGroups: [""]
-    resources: ["services"]
-    resourceNames: ["web"]
-    verbs: ["get", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

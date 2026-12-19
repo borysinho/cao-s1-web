@@ -10,18 +10,10 @@ kubeconfig="${ENTRADASYA_KUBECONFIG:-$HOME/.kube/entradasya-eks}"
 body="$(mktemp)"
 trap 'rm -f -- "$body"' EXIT
 
-read -r endpoint ca vpc cluster_group web_cidrs < <(
+read -r endpoint ca vpc cluster_group < <(
   aws eks describe-cluster --region "$region" --name "$cluster" \
-    --query 'cluster.[endpoint,certificateAuthority.data,resourcesVpcConfig.vpcId,resourcesVpcConfig.clusterSecurityGroupId,join(`,`,resourcesVpcConfig.publicAccessCidrs)]' --output text
+    --query 'cluster.[endpoint,certificateAuthority.data,resourcesVpcConfig.vpcId,resourcesVpcConfig.clusterSecurityGroupId]' --output text
 )
-python3 - "$web_cidrs" <<'PYTHON'
-import ipaddress
-import sys
-
-networks = [ipaddress.IPv4Network(value) for value in sys.argv[1].split(",")]
-if any(network.prefixlen == 0 for network in networks):
-    raise SystemExit("El entorno de práctica requiere una lista de origen IPv4 restringida.")
-PYTHON
 subnets="$(aws ec2 describe-subnets --region "$region" --filters "Name=vpc-id,Values=$vpc" \
   --query 'join(`,`, Subnets[?MapPublicIpOnLaunch==`false`].SubnetId)' --output text)"
 [[ "$subnets" == subnet-*,subnet-* ]]
@@ -37,5 +29,4 @@ kubectl --kubeconfig "$kubeconfig" --context entradasya-eks apply -f "$directory
 aws cloudformation deploy --region "$region" --stack-name entradasya-github-cd \
   --template-file "$body" --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset \
   --parameter-overrides "Cluster=$cluster" "ClusterEndpoint=$endpoint" "ClusterCA=$ca" \
-    "VpcId=$vpc" "ClusterSecurityGroup=$cluster_group" "PrivateSubnets=$subnets" "GitHubProvider=$provider" \
-    "WebSourceCidrs=$web_cidrs"
+    "VpcId=$vpc" "ClusterSecurityGroup=$cluster_group" "PrivateSubnets=$subnets" "GitHubProvider=$provider"

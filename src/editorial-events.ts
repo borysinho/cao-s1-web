@@ -108,11 +108,3 @@ export const editorialEvents = [
 ];
 
 export const editorialById = new Map(editorialEvents.map((event) => [event.id, event]));
-
-
-export function artworkUrl(event: { id: string; imageUrl: string }): string | undefined {
-  const editorial = editorialById.get(event.id);
-  const localDemoPath = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/eventos-demo\/[^?#]+)$/i.exec(event.imageUrl)?.[1];
-  if (editorial && localDemoPath === `/eventos-demo/${editorial.image}`) return localDemoPath;
-  return /^https?:\/\//i.test(event.imageUrl) ? event.imageUrl : undefined;
-}

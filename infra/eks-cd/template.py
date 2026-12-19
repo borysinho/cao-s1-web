@@ -40,9 +40,7 @@ def resource(kind, **properties):
 
 
 def template():
-    directory = Path(__file__).parent
-    code = (directory / "rollout.py").read_text()
-    web_patch = json.loads((directory / "web-service-patch.json").read_text())
+    code = Path(__file__).with_name("rollout.py").read_text()
     logs = [
         sub(f"arn:${{AWS::Partition}}:logs:${{AWS::Region}}:${{AWS::AccountId}}:log-group:/aws/lambda/entradasya-cd-{service}:*")
         for service in REPOSITORIES
@@ -100,11 +98,6 @@ def template():
                 ),
             }},
         )
-        if service == "web":
-            resources[f"Rollout{suffix}"]["Properties"]["Environment"]["Variables"].update({
-                "WEB_SERVICE_PATCH": json.dumps(web_patch, separators=(",", ":")),
-                "WEB_SOURCE_CIDRS": {"Fn::Join": [",", ref("WebSourceCidrs")]},
-            })
         resources[f"GitHub{suffix}"] = resource(
             "AWS::IAM::Role", RoleName=function, MaxSessionDuration=3600,
             AssumeRolePolicyDocument=statements({
@@ -132,7 +125,6 @@ def template():
             "Cluster": "String", "ClusterEndpoint": "String", "ClusterCA": "String",
             "VpcId": "AWS::EC2::VPC::Id", "ClusterSecurityGroup": "AWS::EC2::SecurityGroup::Id",
             "PrivateSubnets": "List<AWS::EC2::Subnet::Id>", "GitHubProvider": "String",
-            "WebSourceCidrs": "CommaDelimitedList",
         }.items()},
         "Mappings": {"Source": {"Rollout": {"Code": code}}},
         "Resources": resources,

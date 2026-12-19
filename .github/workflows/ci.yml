@@ -391,7 +391,7 @@ jobs:
         env:
           DIGEST: ${{ steps.imagen.outputs.digest }}
         run: |
-          request=$(jq -nc --arg digest "$DIGEST" --arg run "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" '{digest:$digest,run:$run,reconcile_web_service:true}')
+          request=$(jq -nc --arg digest "$DIGEST" --arg run "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" '{digest:$digest,run:$run}')
           result="$RUNNER_TEMP/eks-rollout.json"
           metadata=$(AWS_MAX_ATTEMPTS=1 aws lambda invoke --function-name "entradasya-cd-$SERVICE" \
             --cli-binary-format raw-in-base64-out --cli-read-timeout 380 \
@@ -400,5 +400,5 @@ jobs:
             cat "$result" >&2
             exit 1
           fi
-          jq -e '(.status == "ready" and (.loadBalancer | type == "string")) or .status == "superseded"' "$result" >/dev/null
-          jq -r '"### Kubernetes · " + .deployment + "\n\nEstado: " + .status + (if .image then "\n\nImagen: `" + .image + "`" else "" end) + (if .loadBalancer then "\n\nLoadBalancer: " + .loadBalancer else "" end)' "$result" >> "$GITHUB_STEP_SUMMARY"
+          jq -e '.status == "ready" or .status == "superseded"' "$result" >/dev/null
+          jq -r '"### Kubernetes · " + .deployment + "\n\nEstado: " + .status + (if .image then "\n\nImagen: `" + .image + "`" else "" end)' "$result" >> "$GITHUB_STEP_SUMMARY"

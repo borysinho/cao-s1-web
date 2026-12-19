@@ -20,7 +20,7 @@ def eks_token():
         "before-sign.sts.GetCallerIdentity",
         lambda request, **_: request.headers.add_header("x-k8s-aws-id", os.environ["CLUSTER"]),
     )
-    url = sts.generate_presigned_url("get_caller_identity", ExpiresIn=60)
+    url = sts.generate_presigned_url("get_caller_identity", ExpiresIn=60, HttpMethod="GET")
     return "k8s-aws-v1." + base64.urlsafe_b64encode(url.encode()).decode().rstrip("=")
 
 

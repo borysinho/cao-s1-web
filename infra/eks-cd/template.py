@@ -4,14 +4,14 @@ from pathlib import Path
 
 
 REPOSITORIES = {
-    "web": "cao-s1-web",
-    "auth": "cao-s2-auth",
-    "events": "cao-s3-events",
-    "orders": "cao-s4-orders",
-    "payments": "cao-s5-payments",
-    "tickets": "cao-s6-tickets",
-    "notifications": "cao-s7-notifications",
-    "checkin": "cao-s8-checkin",
+    "web": ("cao-s1-web", 1469157898),
+    "auth": ("cao-s2-auth", 1469158165),
+    "events": ("cao-s3-events", 1469158536),
+    "orders": ("cao-s4-orders", 1469158865),
+    "payments": ("cao-s5-payments", 1469159156),
+    "tickets": ("cao-s6-tickets", 1469159413),
+    "notifications": ("cao-s7-notifications", 1469159658),
+    "checkin": ("cao-s8-checkin", 1469159952),
 }
 
 
@@ -76,7 +76,7 @@ def template():
             PrincipalArn=get_att("RolloutRole", "Arn"), KubernetesGroups=["entradasya-github-cd"], Type="STANDARD",
         ),
     }
-    for service, repository in REPOSITORIES.items():
+    for service, (repository, repository_id) in REPOSITORIES.items():
         suffix = service.title()
         function = f"entradasya-cd-{service}"
         resources[f"Logs{suffix}"] = resource(
@@ -105,7 +105,7 @@ def template():
                 "Action": "sts:AssumeRoleWithWebIdentity",
                 "Condition": {"StringEquals": {
                     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                    "token.actions.githubusercontent.com:sub": f"repo:borysinho/{repository}:ref:refs/heads/development",
+                    "token.actions.githubusercontent.com:sub": f"repo:borysinho@37716128/{repository}@{repository_id}:ref:refs/heads/development",
                 }},
             }),
             Policies=[{"PolicyName": "PublishAndRollout", "PolicyDocument": statements(

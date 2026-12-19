@@ -5,7 +5,7 @@ import type { Event, Order, Session } from './api.ts';
 import { EventArtwork, Notice, useLoad } from './ui.tsx';
 import { loadAttempt, storeAttempt, submitAttempt, terminalPurchaseError } from './purchase.ts';
 import type { Attempt } from './purchase.ts';
-import { editorialById } from './editorial-events.ts';
+import { artworkUrl, editorialById } from './editorial-events.ts';
 
 function eventDate(event: Event, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('es-BO', {
@@ -41,7 +41,7 @@ function Featured({ events }: { events: Event[] }) {
     onFocusCapture={() => setFocused(true)}
     onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
     <article className="featured-panel" aria-live={paused || focused ? 'polite' : 'off'}>
-      <img key={event.imageUrl} className="featured-photo" src={event.imageUrl} alt="" fetchPriority="high" />
+      <img key={event.imageUrl} className="featured-photo" src={artworkUrl(event)} alt="" fetchPriority="high" />
       <div className="featured-copy">
         <span className="featured-label">{editorial.category} · Demostración</span>
         <h1>{editorial.artist}<em>{editorial.headline}</em></h1>

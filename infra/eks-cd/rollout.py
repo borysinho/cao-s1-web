@@ -38,22 +38,23 @@ def handler(event, context):
     order = run_order(run)
     service = os.environ["DEPLOYMENT"]
     image = f"{os.environ['IMAGE_REPOSITORY']}@{digest}"
-    url = f"{os.environ['EKS_ENDPOINT']}/apis/apps/v1/namespaces/entradasya/deployments/{service}"
+    endpoint = os.environ["EKS_ENDPOINT"]
+    deployment_path = f"/apis/apps/v1/namespaces/entradasya/deployments/{service}"
     tls = ssl.create_default_context(cadata=base64.b64decode(os.environ["EKS_CA"]).decode())
     authorization = "Bearer " + eks_token()
 
-    def request(patch=None):
+    def request(path, patch=None):
         headers = {"Authorization": authorization, "Accept": "application/json"}
         data = None
         if patch is not None:
             headers["Content-Type"] = "application/strategic-merge-patch+json"
             data = json.dumps(patch).encode()
-        query = Request(url, data=data, headers=headers, method="GET" if data is None else "PATCH")
+        query = Request(endpoint + path, data=data, headers=headers, method="GET" if data is None else "PATCH")
         with urlopen(query, context=tls, timeout=10) as response:
             return json.load(response)
 
     for _ in range(8):
-        deployment = request()
+        deployment = request(deployment_path)
         metadata = deployment["metadata"]
         previous = metadata.get("annotations", {}).get(RUN_ANNOTATION)
         if previous and run_order(previous) > order:
@@ -67,7 +68,7 @@ def handler(event, context):
         if previous == run:
             raise ValueError("El intento ya está asociado a otra imagen.")
         try:
-            deployment = request({
+            deployment = request(deployment_path, {
                 "metadata": {
                     "resourceVersion": metadata["resourceVersion"],
                     "annotations": {RUN_ANNOTATION: run},
@@ -83,7 +84,7 @@ def handler(event, context):
 
     generation = deployment["metadata"]["generation"]
     while context.get_remaining_time_in_millis() > 15_000:
-        deployment = request()
+        deployment = request(deployment_path)
         metadata = deployment["metadata"]
         if metadata.get("annotations", {}).get(RUN_ANNOTATION) != run:
             return {"status": "superseded", "deployment": service}
@@ -91,8 +92,35 @@ def handler(event, context):
         desired = deployment["spec"].get("replicas", 1)
         if status.get("observedGeneration", 0) >= generation:
             if all(status.get(key, 0) == desired for key in ("replicas", "updatedReplicas", "availableReplicas")):
-                return {"status": "ready", "deployment": service, "image": image, "replicas": desired}
+                result = {"status": "ready", "deployment": service, "image": image, "replicas": desired}
+                if service == "web" and event.get("reconcile_web_service") is True:
+                    result["loadBalancer"] = reconcile_web_service(request, context)
+                return result
             if any(item.get("reason") == "ProgressDeadlineExceeded" for item in status.get("conditions", [])):
                 raise RuntimeError(f"Kubernetes reportó ProgressDeadlineExceeded para {service}.")
         time.sleep(5)
     raise TimeoutError(f"El rollout de {service} no alcanzó {desired} réplicas disponibles.")
+
+
+def reconcile_web_service(request, context):
+    path = "/api/v1/namespaces/entradasya/services/web"
+    patch = json.loads(os.environ["WEB_SERVICE_PATCH"])
+    patch["spec"]["loadBalancerSourceRanges"] = os.environ["WEB_SOURCE_CIDRS"].split(",")
+    service = request(path)
+    desired_annotations = patch["metadata"]["annotations"]
+    annotations = service["metadata"].get("annotations", {})
+    if (
+        any(annotations.get(key) != value for key, value in desired_annotations.items())
+        or any(service["spec"].get(key) != value for key, value in patch["spec"].items())
+    ):
+        service = request(path, patch)
+
+    while context.get_remaining_time_in_millis() > 15_000:
+        for ingress in service["status"].get("loadBalancer", {}).get("ingress", []):
+            hostname = ingress.get("hostname")
+            if hostname:
+                port = next(port["port"] for port in service["spec"]["ports"] if port["name"] == "http")
+                return f"http://{hostname}:{port}"
+        time.sleep(5)
+        service = request(path)
+    raise TimeoutError("AWS aún no asignó una dirección al LoadBalancer de web.")

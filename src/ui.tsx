@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Event } from "./api.ts";
 import { errorText } from "./api.ts";
+import { artworkUrl } from "./editorial-events.ts";
 
 // Test
 
@@ -46,12 +47,12 @@ export function Notice({
 
 export function EventArtwork({ event }: { event: Event }) {
   const [failed, setFailed] = useState(false);
-  const safeImage = /^https?:\/\//i.test(event.imageUrl);
+  const image = artworkUrl(event);
   return (
     <div className="artwork">
-      {safeImage && !failed && (
+      {image && !failed && (
         <img
-          src={event.imageUrl}
+          src={image}
           alt=""
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
